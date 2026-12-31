@@ -121,8 +121,6 @@ jobs:
               '> ⚠️ Automated review — human approval still required per Policy #12.'
             ].join('\n');
 
-            const fs = require('fs');
-            fs.writeFileSync('/tmp/ai-review-body.md', body);
             if (context.payload.pull_request.head.repo.fork) {
               core.info('Fork PR: review will be published by the privileged workflow_run publisher.');
             } else {
@@ -168,9 +166,3 @@ jobs:
               }
             }
             }
-      - name: Persist fork review body
-        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.fork }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: ai-review-body
-          path: /tmp/ai-review-body.md
