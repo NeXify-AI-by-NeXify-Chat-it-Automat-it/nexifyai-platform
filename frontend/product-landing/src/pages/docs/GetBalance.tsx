@@ -1,4 +1,4 @@
-import { ChevronRight, Wallet } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 
 export default function GetBalance() {
   return (

@@ -18,7 +18,9 @@
     "format": "prettier --write 'apps/*/src/**/*.{js,jsx,ts,tsx,css}'"
   },
   "overrides": {
-    "qs": ">=6.15.1"
+    "qs": ">=6.15.1",
+    "cross-spawn": "7.1.2",
+    "react-router": "^7.18.8"
   },
   "devDependencies": {
     "prettier": "^3.0.0"

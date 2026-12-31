@@ -4,7 +4,7 @@
 name: AI Code Review
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, synchronize, ready_for_review]
     paths:
       - '**.py'
@@ -26,9 +26,9 @@ jobs:
       - name: Confirm workflow config change
         run: echo "Workflow config updated on ${{ github.ref_name }} — OK."
 
-  # PR review (runs for pull_request_target events only)
+   # PR review (runs for pull_request events)
   review:
-    if: ${{ github.event_name == 'pull_request_target' && !startsWith(github.head_ref, 'docs/') }}
+    if: ${{ github.event_name == 'pull_request' && !startsWith(github.head_ref, 'docs/') }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -121,6 +121,9 @@ jobs:
               '> ⚠️ Automated review — human approval still required per Policy #12.'
             ].join('\n');
 
+            if (context.payload.pull_request.head.repo.fork) {
+              core.info('Fork PR: review will be published by the privileged workflow_run publisher.');
+            } else {
             // GITHUB_TOKEN can't approve (ruleset 422). Fallback to COMMENT.
             let reviewEvent = 'COMMENT';
             try {
@@ -161,4 +164,5 @@ jobs:
                   labels: ['auto-merge'],
                 });
               }
+            }
             }
