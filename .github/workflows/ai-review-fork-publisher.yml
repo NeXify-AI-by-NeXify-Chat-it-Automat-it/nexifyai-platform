@@ -1,5 +1,5 @@
 # Privileged publisher for fork PR reviews.
-# The analysis workflow never executes fork code and only uploads a text review body.
+# The publisher reads the PR diff through the GitHub API and never trusts fork artifacts.
 name: AI Code Review Fork Publisher
 
 on:
@@ -9,7 +9,6 @@ on:
 
 permissions:
   contents: read
-  actions: read
   pull-requests: write
 
 jobs:
@@ -17,35 +16,64 @@ jobs:
     if: ${{ github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'pull_request' }}
     runs-on: ubuntu-latest
     steps:
-      - name: Download fork review body
-        uses: actions/download-artifact@v4
-        continue-on-error: true
-        with:
-          name: ai-review-body
-          path: review-body
-          run-id: ${{ github.event.workflow_run.id }}
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Publish fork review
-        uses: actions/github-script@v9
+      - name: Publish fork review from trusted diff
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3
         with:
           script: |
-            const fs = require('fs');
-            const path = 'review-body/ai-review-body.md';
-            if (!fs.existsSync(path)) {
-              core.info('No fork review artifact; same-repository review was handled directly.');
-              return;
-            }
             const prs = context.payload.workflow_run.pull_requests || [];
             if (prs.length === 0) {
               core.info('No pull request attached to workflow run.');
               return;
             }
-            const body = fs.readFileSync(path, 'utf8');
+            const pr = prs[0];
+            const files = await github.paginate(github.rest.pulls.listFiles, {
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              pull_number: pr.number,
+              per_page: 100
+            });
+            const addedLines = [];
+            const concerns = [];
+            let patchMissing = false;
+            for (const file of files) {
+              if (!file.patch) {
+                patchMissing = true;
+                continue;
+              }
+              for (const line of file.patch.split('\\n')) {
+                if (line.startsWith('+') && !line.startsWith('+++')) {
+                  const value = line.slice(1).trim();
+                  if (value && !value.startsWith('#') && !value.startsWith('//') && !value.startsWith('*') && !value.startsWith('/*') && !value.startsWith('<')) {
+                    addedLines.push(value);
+                  }
+                }
+              }
+            }
+            const patterns = [
+              { pattern: /(?:api|auth|secret|password|token|credential)[_\\-.]?(?:key|secret|token)?\\s*[:=]/i, label: 'Credentials (hardcoded)' },
+              { pattern: /exec\\(|eval\\(|subprocess/i, label: 'Code Execution' },
+              { pattern: /http:\\/\\/(?!localhost)/i, label: 'Insecure HTTP' },
+              { pattern: /(?:SELECT|INSERT|UPDATE|DELETE)\\s+.+\\s+FROM/i, label: 'SQL Query' },
+              { pattern: /process\\.env\\./i, label: 'Environment Variables' }
+            ];
+            for (const { pattern, label } of patterns) {
+              if (addedLines.some(line => pattern.test(line))) concerns.push(label);
+            }
+            if (patchMissing) concerns.push('Some file patches unavailable — review incomplete');
+            const body = [
+              '## 🤖 AI Code Review', '',
+              '### 📋 Summary',
+              '**Changed files:** ' + files.length + ' files',
+              '**Analysis:** trusted GitHub API diff with pagination', '',
+              '### Changed Files',
+              files.map(file => '- ' + file.filename).join('\\n'), '',
+              concerns.length ? '### 🔒 Security Scan\\n\\n- ' + concerns.join('\\n- ') : '✅ No security concerns detected.', '',
+              '> ⚠️ Automated review — human approval still required per Policy #12.'
+            ].join('\\n');
             await github.rest.pulls.createReview({
               owner: context.repo.owner,
               repo: context.repo.repo,
-              pull_number: prs[0].number,
+              pull_number: pr.number,
               body,
               event: 'COMMENT'
             });
