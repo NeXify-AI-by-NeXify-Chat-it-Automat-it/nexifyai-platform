@@ -224,3 +224,12 @@ jobs:
               body,
               event: 'COMMENT'
             });
+
+  # Keep pull_request_target runs explicit for same-repository PRs; no privileged work is needed.
+  target-noop:
+    if: ${{ github.event_name == 'pull_request_target' && !github.event.pull_request.head.repo.fork }}
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Confirm same-repository target path
+        run: echo "Same-repository pull_request_target path intentionally performs no privileged review."
