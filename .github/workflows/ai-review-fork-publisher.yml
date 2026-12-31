@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   publish:
-    if: ${{ github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'pull_request' }}
+    if: ${{ github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.head_repository.fork == true }}
     runs-on: ubuntu-latest
     steps:
       - name: Publish fork review from trusted diff
@@ -35,6 +35,21 @@ jobs:
             const addedLines = [];
             const concerns = [];
             let patchMissing = false;
+            const t = {
+              title: '## 🤖 Automatisches Code-Review',
+              summary: '### 📋 Zusammenfassung',
+              changed: '**Geänderte Dateien:** ',
+              analysis: '**Analyse:** vertrauenswürdige paginierte GitHub-API-Differenz',
+              files: '### Geänderte Dateien',
+              credentials: 'Hartcodierte Zugangsdaten',
+              execution: 'Codeausführung',
+              http: 'Unsicheres HTTP',
+              sql: 'SQL-Abfrage',
+              env: 'Umgebungsvariablen',
+              incomplete: 'Einige Dateipatches fehlen — Prüfung unvollständig',
+              clean: '✅ Keine Sicherheitsprobleme erkannt.',
+              warning: '> ⚠️ Automatisiertes Review — menschliche Freigabe bleibt nach Policy #12 erforderlich.'
+            };
             for (const file of files) {
               if (!file.patch) {
                 patchMissing = true;
@@ -50,25 +65,25 @@ jobs:
               }
             }
             const patterns = [
-              { pattern: /(?:api|auth|secret|password|token|credential)[_\\-.]?(?:key|secret|token)?\\s*[:=]/i, label: 'Credentials (hardcoded)' },
-              { pattern: /exec\\(|eval\\(|subprocess/i, label: 'Code Execution' },
-              { pattern: /http:\\/\\/(?!localhost)/i, label: 'Insecure HTTP' },
-              { pattern: /(?:SELECT|INSERT|UPDATE|DELETE)\\s+.+\\s+FROM/i, label: 'SQL Query' },
-              { pattern: /process\\.env\\./i, label: 'Environment Variables' }
+              { pattern: /(?:api|auth|secret|password|token|credential)[_\-.]?(?:key|secret|token)?\s*[:=]/i, label: t.credentials },
+              { pattern: /exec\(|eval\(|subprocess/i, label: t.execution },
+              { pattern: /http:\/\/(?!localhost)/i, label: t.http },
+              { pattern: /(?:SELECT|INSERT|UPDATE|DELETE)\s+.+\s+FROM/i, label: t.sql },
+              { pattern: /process\.env\./i, label: t.env }
             ];
             for (const { pattern, label } of patterns) {
               if (addedLines.some(line => pattern.test(line))) concerns.push(label);
             }
-            if (patchMissing) concerns.push('Some file patches unavailable — review incomplete');
+            if (patchMissing) concerns.push(t.incomplete);
             const body = [
-              '## 🤖 AI Code Review', '',
-              '### 📋 Summary',
-              '**Changed files:** ' + files.length + ' files',
-              '**Analysis:** trusted GitHub API diff with pagination', '',
-              '### Changed Files',
+              t.title, '',
+              t.summary,
+              t.changed + files.length + ' Dateien',
+              t.analysis, '',
+              t.files,
               files.map(file => '- ' + file.filename).join('\n'), '',
-              concerns.length ? '### 🔒 Security Scan\n\n- ' + concerns.join('\n- ') : '✅ No security concerns detected.', '',
-              '> ⚠️ Automated review — human approval still required per Policy #12.'
+              concerns.length ? '### 🔒 Sicherheitsprüfung\n\n- ' + concerns.join('\n- ') : t.clean, '',
+              t.warning
             ].join('\n');
             await github.rest.pulls.createReview({
               owner: context.repo.owner,
