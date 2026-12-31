@@ -15,17 +15,6 @@ on:
       - '**.yml'
       - '**.yaml'
       - '**.json'
-  pull_request_target:
-    types: [opened, synchronize, ready_for_review]
-    paths:
-      - '**.py'
-      - '**.js'
-      - '**.ts'
-      - '**.tsx'
-      - '**.jsx'
-      - '**.yml'
-      - '**.yaml'
-      - '**.json'
   push:
 
 jobs:
@@ -132,6 +121,11 @@ jobs:
               '> ⚠️ Automated review — human approval still required per Policy #12.'
             ].join('\n');
 
+            const fs = require('fs');
+            fs.writeFileSync('/tmp/ai-review-body.md', body);
+            if (context.payload.pull_request.head.repo.fork) {
+              core.info('Fork PR: review will be published by the privileged workflow_run publisher.');
+            } else {
             // GITHUB_TOKEN can't approve (ruleset 422). Fallback to COMMENT.
             let reviewEvent = 'COMMENT';
             try {
@@ -173,63 +167,10 @@ jobs:
                 });
               }
             }
-
-  # Fork PRs use pull_request_target so the review can write with the repository token.
-  # No fork code is checked out or executed; the diff is read through the GitHub API.
-  review-fork:
-    if: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.head.repo.fork }}
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      pull-requests: write
-      checks: read
-    steps:
-      - name: Security-focused fork review
-        uses: actions/github-script@v9
+            }
+      - name: Persist fork review body
+        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.fork }}
+        uses: actions/upload-artifact@v4
         with:
-          script: |
-            const pr = context.payload.pull_request;
-            const compare = await github.rest.repos.compareCommitsWithBasehead({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              basehead: pr.base.sha + '...' + pr.head.sha
-            });
-            const files = (compare.data.files || []).map(file => file.filename);
-            const diff = (compare.data.files || []).map(file => file.patch || '').join('\\n');
-            const addedLines = diff.split('\\n')
-              .filter(line => line.startsWith('+') && !line.startsWith('+++'))
-              .map(line => line.slice(1).trim())
-              .filter(line => line.length > 0 && !line.startsWith('#') && !line.startsWith('//') && !line.startsWith('*') && !line.startsWith('/*') && !line.startsWith('<'));
-            const patterns = [
-              { pattern: /(?:api|auth|secret|password|token|credential)[_\\-.]?(?:key|secret|token)?\\s*[:=]/i, label: 'Credentials (hardcoded)' },
-              { pattern: /exec\\(|eval\\(|subprocess/i, label: 'Code Execution' },
-              { pattern: /http:\\/\\/(?!localhost)/i, label: 'Insecure HTTP' },
-              { pattern: /(?:SELECT|INSERT|UPDATE|DELETE)\\s+.+\\s+FROM/i, label: 'SQL Query' },
-              { pattern: /process\\.env\\./i, label: 'Environment Variables' }
-            ];
-            const concerns = patterns.filter(({pattern}) => addedLines.some(line => pattern.test(line))).map(({label}) => label);
-            const body = [
-              '## 🤖 AI Code Review', '',
-              '### 📋 Summary',
-              '**Changed files:** ' + files.length + ' files',
-              '**Diff:** reviewed through the GitHub API', '',
-              '### Changed Files', files.map(file => '- ' + file).join('\\n'), '',
-              concerns.length ? '### 🔒 Security Scan\\n\\n- ' + concerns.join('\\n- ') : '✅ No security concerns detected.', '',
-              '> ⚠️ Automated review — human approval still required per Policy #12.'
-            ].join('\\n');
-            await github.rest.pulls.createReview({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              pull_number: pr.number,
-              body,
-              event: 'COMMENT'
-            });
-
-  # Keep pull_request_target runs explicit for same-repository PRs; no privileged work is needed.
-  target-noop:
-    if: ${{ github.event_name == 'pull_request_target' && !github.event.pull_request.head.repo.fork }}
-    runs-on: ubuntu-latest
-    permissions: {}
-    steps:
-      - name: Confirm same-repository target path
-        run: echo "Same-repository pull_request_target path intentionally performs no privileged review."
+          name: ai-review-body
+          path: /tmp/ai-review-body.md
