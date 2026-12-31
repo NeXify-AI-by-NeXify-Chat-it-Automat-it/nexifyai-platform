@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Key, KeyRound, Copy, Check, Trash2, Plus } from 'lucide-react';
+import { Key, Copy, Check, Trash2, Plus } from 'lucide-react';
 
 interface ApiKeyRecord {
   id: string;
