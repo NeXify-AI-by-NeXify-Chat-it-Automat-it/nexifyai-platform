@@ -1,0 +1,51 @@
+# Privileged publisher for fork PR reviews.
+# The analysis workflow never executes fork code and only uploads a text review body.
+name: AI Code Review Fork Publisher
+
+on:
+  workflow_run:
+    workflows: ["AI Code Review"]
+    types: [completed]
+
+permissions:
+  contents: read
+  actions: read
+  pull-requests: write
+
+jobs:
+  publish:
+    if: ${{ github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'pull_request' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download fork review body
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: ai-review-body
+          path: review-body
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish fork review
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const fs = require('fs');
+            const path = 'review-body/ai-review-body.md';
+            if (!fs.existsSync(path)) {
+              core.info('No fork review artifact; same-repository review was handled directly.');
+              return;
+            }
+            const prs = context.payload.workflow_run.pull_requests || [];
+            if (prs.length === 0) {
+              core.info('No pull request attached to workflow run.');
+              return;
+            }
+            const body = fs.readFileSync(path, 'utf8');
+            await github.rest.pulls.createReview({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              pull_number: prs[0].number,
+              body,
+              event: 'COMMENT'
+            });
