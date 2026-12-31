@@ -35,21 +35,40 @@ jobs:
             const addedLines = [];
             const concerns = [];
             let patchMissing = false;
-            const t = {
-              title: '## 🤖 Automatisches Code-Review',
-              summary: '### 📋 Zusammenfassung',
-              changed: '**Geänderte Dateien:** ',
-              analysis: '**Analyse:** vertrauenswürdige paginierte GitHub-API-Differenz',
-              files: '### Geänderte Dateien',
-              credentials: 'Hartcodierte Zugangsdaten',
-              execution: 'Codeausführung',
-              http: 'Unsicheres HTTP',
-              sql: 'SQL-Abfrage',
-              env: 'Umgebungsvariablen',
-              incomplete: 'Einige Dateipatches fehlen — Prüfung unvollständig',
-              clean: '✅ Keine Sicherheitsprobleme erkannt.',
-              warning: '> ⚠️ Automatisiertes Review — menschliche Freigabe bleibt nach Policy #12 erforderlich.'
+            const translations = {
+              de: {
+                title: '## 🤖 Automatisches Code-Review',
+                summary: '### 📋 Zusammenfassung',
+                changed: '**Geänderte Dateien:** ',
+                analysis: '**Analyse:** vertrauenswürdige paginierte GitHub-API-Differenz',
+                files: '### Geänderte Dateien',
+                credentials: 'Hartcodierte Zugangsdaten',
+                execution: 'Codeausführung',
+                http: 'Unsicheres HTTP',
+                sql: 'SQL-Abfrage',
+                env: 'Umgebungsvariablen',
+                incomplete: 'Einige Dateipatches fehlen — Prüfung unvollständig',
+                clean: '✅ Keine Sicherheitsprobleme erkannt.',
+                warning: '> ⚠️ Automatisiertes Review — menschliche Freigabe bleibt nach Policy #12 erforderlich.'
+              },
+              en: {
+                title: '## 🤖 Automated Code Review',
+                summary: '### 📋 Summary',
+                changed: '**Changed files:** ',
+                analysis: '**Analysis:** trusted paginated GitHub API diff',
+                files: '### Changed Files',
+                credentials: 'Hardcoded credentials',
+                execution: 'Code execution',
+                http: 'Insecure HTTP',
+                sql: 'SQL query',
+                env: 'Environment variables',
+                incomplete: 'Some file patches unavailable — review incomplete',
+                clean: '✅ No security concerns detected.',
+                warning: '> ⚠️ Automated review — human approval remains required under Policy #12.'
+              }
             };
+            const locale = 'de';
+            const t = key => translations[locale][key] || translations.en[key] || key;
             for (const file of files) {
               if (!file.patch) {
                 patchMissing = true;
