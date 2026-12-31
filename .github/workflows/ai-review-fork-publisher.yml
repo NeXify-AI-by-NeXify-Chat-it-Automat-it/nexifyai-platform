@@ -40,7 +40,7 @@ jobs:
                 patchMissing = true;
                 continue;
               }
-              for (const line of file.patch.split('\\n')) {
+              for (const line of file.patch.split('\n')) {
                 if (line.startsWith('+') && !line.startsWith('+++')) {
                   const value = line.slice(1).trim();
                   if (value && !value.startsWith('#') && !value.startsWith('//') && !value.startsWith('*') && !value.startsWith('/*') && !value.startsWith('<')) {
@@ -66,10 +66,10 @@ jobs:
               '**Changed files:** ' + files.length + ' files',
               '**Analysis:** trusted GitHub API diff with pagination', '',
               '### Changed Files',
-              files.map(file => '- ' + file.filename).join('\\n'), '',
-              concerns.length ? '### 🔒 Security Scan\\n\\n- ' + concerns.join('\\n- ') : '✅ No security concerns detected.', '',
+              files.map(file => '- ' + file.filename).join('\n'), '',
+              concerns.length ? '### 🔒 Security Scan\n\n- ' + concerns.join('\n- ') : '✅ No security concerns detected.', '',
               '> ⚠️ Automated review — human approval still required per Policy #12.'
-            ].join('\\n');
+            ].join('\n');
             await github.rest.pulls.createReview({
               owner: context.repo.owner,
               repo: context.repo.repo,
